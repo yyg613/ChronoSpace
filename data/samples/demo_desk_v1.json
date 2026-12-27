@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "is_demo": true,
+  "notice": "演示数据：本文件是 ChronoSpace V0.1.0 的合成观测，不是真实识别结果。",
+  "objects": [
+    {
+      "label": "白色水杯",
+      "category": "cup",
+      "attributes": {"color": "white", "material": "ceramic"},
+      "bounding_box": [0.10, 0.20, 0.23, 0.62],
+      "confidence": 0.95
+    },
+    {
+      "label": "黑色鼠标",
+      "category": "mouse",
+      "attributes": {"color": "black"},
+      "bounding_box": [0.62, 0.48, 0.76, 0.70],
+      "confidence": 0.93
+    },
+    {
+      "label": "蓝色笔记本",
+      "category": "notebook",
+      "attributes": {"color": "blue", "material": "paper"},
+      "bounding_box": [0.30, 0.55, 0.55, 0.82],
+      "confidence": 0.90
+    },
+    {
+      "label": "银色钥匙",
+      "category": "keys",
+      "attributes": {"color": "silver", "material": "metal"},
+      "bounding_box": [0.80, 0.30, 0.92, 0.45],
+      "confidence": 0.88
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+.ruff_cache/
+.mypy_cache/
+
+# 虚拟环境与本地配置
+.venv/
+.env
+.streamlit/secrets.toml
+.idea/
+.vscode/
+
+# 真实数据：个人照片、数据库与日志绝不提交
+data/database/*.db
+data/database/*.db-*
+data/database/*.sqlite*
+data/images/real/*
+!data/images/real/.gitkeep
+data/images/demo/*
+!data/images/demo/.gitkeep
+data/logs/
+data/uploads/
+
+# 本地临时文件与端到端验收产物
+.tmp/
+artifacts/
+*.log
+
+# 实验原始产物与结果（仅保留目录占位）
+experiments/results/*
+!experiments/results/.gitkeep
+experiments/datasets/*
+!experiments/datasets/.gitkeep
+experiments/baselines/*
+!experiments/baselines/.gitkeep

@@ -1,0 +1,11 @@
+# ChronoSpace V0.1.0 直接依赖（已在 requirements.lock.txt 记录本次验证的精确版本）
+streamlit>=1.42,<2
+SQLAlchemy>=2.0,<3
+pydantic>=2.9,<3
+numpy>=2.0,<3
+opencv-python>=4.10,<6
+pillow>=11,<13
+pandas>=2.2,<4
+python-dotenv>=1.0,<2
+tzdata>=2024.1
+pytest>=8,<10

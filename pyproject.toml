@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chronospace"
+version = "0.1.0"
+description = "溯界 ChronoSpace：基于四维场景图与多模态智能体的现实世界记忆系统（V0.1.0 基础研发框架）"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "streamlit>=1.42,<2",
+    "SQLAlchemy>=2.0,<3",
+    "pydantic>=2.9,<3",
+    "numpy>=2.0,<3",
+    "opencv-python>=4.10,<6",
+    "pillow>=11,<13",
+    "pandas>=2.2,<4",
+    "python-dotenv>=1.0,<2",
+    "tzdata>=2024.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-ra"
+filterwarnings = [
+    "error::DeprecationWarning:chronospace.*",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
