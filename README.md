@@ -4,7 +4,7 @@
 
 **ChronoSpace V0.1.0** 是一个面向科研实验的本地人工智能应用基础框架：用户拍摄现实空间照片，导入或手动录入物体观测，保存不可覆盖的场景版本，比较版本之间的变化，并按实体查询历史观测、位置记录与原始视觉证据。
 
-当前版本聚焦 **V0.1 场景观测与版本管理**。它使用二维照片、归一化检测框和可解释的规则基线，**不是三维重建系统，也不是完整的四维场景图**。当前阶段不接入任何在线大模型 API，不上传用户照片，不需要 API Key，也不需要 GPU 或深度学习运行环境。
+当前版本聚焦 **V0.1 场景观测与版本管理**。它使用二维照片、归一化检测框和可解释的规则基线，**不是三维重建系统，也不是完整的四维场景图**。主应用不接入任何在线大模型 API、不上传用户照片、不需要 API Key 或 GPU。Task 002 另提供**独立于主界面的本地视觉实验模块**（Grounding DINO Tiny 零样本检测，见 [docs/vision.md](docs/vision.md)）；Task 003 进一步提供**独立视觉识别实验台**（识别词表/阈值/NMS 优化、批量推理、交互式人工标注与纠错、人工确认标注上的可信评测与 CSV 导出，见 [docs/vision_lab.md](docs/vision_lab.md)）；Task 004 在实验台内新增**SAM 2.1 Tiny 实例分割、交互式点/框提示、智能抠图与三类原分辨率物体裁剪**（见 [docs/segmentation.md](docs/segmentation.md)）。三个视觉任务均未接入主应用业务或主数据库，模型不训练，照片不上传。
 
 ![工作台（演示数据域）](docs/screenshots/dashboard.png)
 
@@ -22,10 +22,14 @@
 - **历史查询**：按名称检索实体；同名实体保留不同稳定 UUID 与短编号；展示首次/最后观测时间、最后观测位置、历史观测、未观测记录与证据；明确区分“最后观测位置”与“当前位置（未知）”。
 - **持久化与防重复**：SQLite 本地持久化；图片保存在本地文件系统，数据库只存相对路径；幂等提交令牌 + 照片哈希防重复；失败时数据库回滚并清理本次写入的图片；历史表有 ORM 级不可变保护。
 - **实验中心框架**：没有真实实验数据时只显示“暂无实验数据”，不生成或伪造任何准确率、耗时或消融指标。
+- **本地视觉实验模块（Task 002，独立于主界面/数据库）**：独立 `.venv-vision` 中部署 Grounding DINO Tiny，优先 GPU、支持 CPU 备用；输入本地照片输出中文类别、检测框预览、兼容 `DetectedObject` 的 JSON 及真实耗时/峰值显存；未接入主界面或业务保存流程，需人工核对结果。
+- **视觉识别实验台（Task 003，独立 Streamlit 页面/独立实验库）**：可增删改识别词表（原始 8 类 + 扩展眼镜/耳机盒/笔记本电脑/显示器/线缆/音箱共 14 类 + 自定义）；动态阈值与同类别 NMS；批量推理模型只加载一次；交互式画布支持拖拽画框/移动/缩放/删除，右侧改名改类/坐标修正；模型原始预测只追加不可覆盖，人工标注分版本保存并记录修改历史；只有人工确认的真实标注参与 Precision/Recall/F1、逐类误检漏检与配置对比，未确认时禁止产出指标；详见 [docs/vision_lab.md](docs/vision_lab.md)。
+- **实例分割、智能抠图与物体裁剪（Task 004，独立实验台工作模式/独立实验库）**：本地离线部署 SAM 2.1 Tiny（固定提交，Apache-2.0，GPU 优先/CPU 备用）；DINO 框自动分割单框/整图/批量（单图编码一次并缓存、模型只加载一次）；交互式左键正向点/右键排除点/多次点击/拖拽矩形框提示、撤销（Ctrl+Z）/重置/重新分割、为漏检或误标物体独立分割；画布滚轮缩放、平移、遮罩/轮廓/矩形框切换、仅选中物体高亮、中文类别下拉自动匹配英文代码；每个对象三类原分辨率裁剪（原始矩形框、扩展 12% 环境、透明背景 RGBA 抠图）实时预览、单独下载与批量 ZIP；原始 SAM 预测掩码、人工版本掩码、提示点、裁剪、模型版本/参数、确认状态与历史分别只追加保存；升级实验库前自动备份；真实四图实测 34 个自动掩码草稿（0 人工确认，不伪造分割精度指标），并记录 DINO+SAM 组合显存与失败案例；详见 [docs/segmentation.md](docs/segmentation.md)。
 
 ## 尚未实现的功能
 
-- 真实目标检测、开放词汇检测或多模态视觉模型接入；
+- 把视觉检测接入 Streamlit 主界面、业务服务或数据库自动写入（独立视觉实验模块已能本地零样本检测，但尚未接入）；
+- 将 Task 004 实例分割/裁剪接入主应用，或实现自由手绘像素级掩码笔刷、真实分割 IoU/准确率评测、Qwen 等多模态二次识别与物体身份关联算法（当前仅预留识别接口与清单，不训练模型）；
 - 真实物体特征提取、跨时间/跨视角特征匹配、候选排序或学习型身份关联；
 - 相机标定、透视变换、三维空间重建、真实世界坐标或跨视角位置比较；
 - 完整四维场景图、三维/四维可视化；
@@ -42,6 +46,9 @@
 | 数据库 | SQLite + SQLAlchemy 2.x（本次 2.1.10） | ORM 模型、事务、唯一约束、历史不可变保护 |
 | 数据校验 | Pydantic 2.x（本次 2.14.4） | 领域模型与观测 JSON 严格校验 |
 | 图像/数值 | Pillow、NumPy、OpenCV | Pillow 负责读写/标注渲染；NumPy 用于特征向量与余弦相似度；OpenCV 已列入依赖，为后续感知模块预留，V0.1 基线未运行视觉模型 |
+| 视觉实验（Task 002） | PyTorch 2.7.1+cu128、torchvision 0.22.1+cu128、Transformers 4.57.6、Grounding DINO Tiny | 独立 `.venv-vision`；本地离线推理；详见 [docs/vision.md](docs/vision.md) |
+| 视觉实验台（Task 003） | Streamlit 1.69.0、pandas 3.1.2、独立交互画布组件、SQLite 实验库 | 独立页面 `vision_lab.py` 与 `experiments/vision_lab/lab.sqlite`，不改主库/主界面；详见 [docs/vision_lab.md](docs/vision_lab.md) |
+| 实例分割与智能裁剪（Task 004） | SAM 2.1 Tiny（`facebook/sam2.1-hiera-tiny`，Apache-2.0）、Transformers 4.57.6 `Sam2Model/Sam2Processor`、独立分割画布组件、Pillow/NumPy 原分辨率抠图 | 复用 `.venv-vision`；`models/sam2.1-hiera-tiny/` 本地权重；实验台「实例分割与裁剪」模式；独立掩码/人工版本/裁剪文件；详见 [docs/segmentation.md](docs/segmentation.md) |
 | 配置/环境 | python-dotenv、集中式 `Settings` | `.env` 可选；不需要 API Key |
 | 测试 | Pytest（本次 9.2.0） | 独立临时数据库，不接触真实数据 |
 
@@ -50,7 +57,7 @@
 ## 环境要求
 
 - Windows 11（本次在 Windows PowerShell 7 环境实际验证）；也兼容 Linux/macOS 的 Python 3.11 环境（界面截图与命令示例针对 Windows）。
-- Python 3.11.x；不需要 GPU、CUDA 或 PyTorch。
+- Python 3.11.x；主应用不需要 GPU、CUDA 或 PyTorch；独立视觉实验需要额外的 `.venv-vision`（NVIDIA GPU 或 CPU 备用）。
 - 可写的项目 `data/` 目录（或通过 `CHRONOSPACE_DATA_DIR` 指定其他可写数据目录）。
 - 不需要任何在线模型 API Key。
 
@@ -167,7 +174,7 @@ cd E:\Peojects-E\ChronoSpace
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-本次实际运行结果：**107 passed**（测试只使用 `tmp_path` 独立临时数据库、临时图片目录；不会写入项目真实数据库或演示数据库）。
+Task 004 定稿前最后一次实际运行结果：主环境 `.venv` **187 passed, 2 skipped**（2 个 skip 为无 torch 时跳过的 Task 003/004 真实视觉集成模块）；视觉环境 `.venv-vision` **83 passed**（Task 003 的 78 项 + Task 004 核心 4 项 + Task 004 真实 DINO→SAM 集成 1 项）。视觉环境测试命令需设置 `PYTHONPATH=src` 并使用 `--noconftest`（主 `conftest.py` 依赖主应用 python-dotenv）。Task 004 真实模型/浏览器实测详见 [docs/segmentation.md](docs/segmentation.md)、[docs/vision_lab.md](docs/vision_lab.md)、[docs/vision.md](docs/vision.md)。测试只使用 `tmp_path` 独立临时数据库、临时图片目录；不会写入项目真实数据库或演示数据库。
 
 测试覆盖包括：创建空间、创建场景版本、历史观测读取、唯一规则匹配、同名歧义、移动/未移动、未观测、再次观测、首次观测语义、非法 JSON、非法检测框、余弦相似度、零向量异常、跨空间隔离、历史证据查询、重复提交保护、不可变历史版本、失败回滚、人工关联与历史保留、非相邻版本对不污染默认时间线、演示数据隔离等。测试文件位于 [tests/](tests/)。
 
@@ -180,9 +187,15 @@ cd E:\Peojects-E\ChronoSpace
 ```text
 ChronoSpace/
 ├── app.py                          # 薄入口：页面配置、容器装配、路由
+├── vision_lab.py                   # Task 003/004：独立视觉识别实验台 Streamlit 入口（检测标注 + 实例分割与裁剪）
+├── start_vision_lab.ps1            # Task 003/004：实验台一键启动（只使用 .venv-vision）
+├── setup_vision.ps1                # Task 002-004：独立视觉环境与 DINO + SAM 2.1 一键安装/下载
+├── check_environment.py            # Task 002-004：显卡/CUDA/依赖/双本地模型体检
+├── test_inference.py               # Task 002：单张图片本地推理与耗时/显存记录
 ├── README.md
 ├── requirements.txt
 ├── requirements.lock.txt           # 本次验证的精确依赖版本（补充）
+├── requirements-vision.txt / requirements-vision.lock.txt   # 视觉实验环境依赖
 ├── pyproject.toml
 ├── .gitignore / .env.example
 ├── .streamlit/config.toml          # 主题与本地使用统计关闭、上传上限（补充）
@@ -201,16 +214,19 @@ ChronoSpace/
 │   ├── services/                   # space_service、observation_service、query_service
 │   ├── ui/                         # dashboard、capture、timeline、comparison、search、experiments
 │   │   └── components.py           # 公共样式与展示组件（补充）
+│   ├── vision/                     # runtime、taxonomy、detector、postprocess、provenance、sam_runtime：本地检测与 SAM 运行时（Task 002-004）
+│   ├── vision_lab/                  # 词表、独立 SQLite 存储、评测、CSV、检测/分割服务、掩码裁剪、双交互画布前端（Task 003/004）
 │   └── utils/                      # image_utils、logger、time.py（补充）
+├── models/                         # 本地模型权重（由 setup_vision.ps1 下载，整个目录已忽略）
 ├── data/
 │   ├── images/real/                # 真实照片（运行时生成，已忽略）
 │   ├── images/demo/                # 演示照片（运行时生成，已忽略）
 │   ├── database/                   # chronospace.db / demo.db（已忽略）
 │   └── samples/                    # 四份演示 JSON、合成图片与说明
-├── experiments/                    # datasets、baselines、results（仅占位，无实验指标）
-├── tests/                          # 107 个自动化测试 + 辅助文件
-├── scripts/                        # init_db.py、seed_demo.py
-└── docs/                           # architecture、database、roadmap、development_log、ai_usage_log、screenshots
+├── experiments/                    # datasets、baselines、results、vision_lab（本地实验库/导出，全部忽略）
+├── tests/                          # 主环境/视觉环境测试（Task 004 真实模型集成在视觉环境运行）
+├── scripts/                        # init_db.py、seed_demo.py、download_vision_model.py、download_sam_model.py、run_vision_lab_experiments.py、run_task004_acceptance.py
+└── docs/                           # architecture、database、roadmap、development_log、ai_usage_log、vision、vision_lab、segmentation、screenshots
 ```
 
 与原建议结构的差异及原因：
@@ -221,15 +237,16 @@ ChronoSpace/
 - 增加 `memory/base.py`：放置 `ChangeDetector` / `DiffContext` 抽象，与感知、匹配接口保持同样风格。
 - 增加 `ui/experiments.py` 与 `ui/components.py`：六个页面中的“实验中心”需要独立模块；公共样式/组件避免重复。
 - 增加 `demo.py`、`scripts/seed_demo.py`、`tests/` 的辅助文件与更多测试：支持可重复的合成演示数据、独立演示域和更完整的验收。
+- Task 003 增加独立 `vision_lab.py`、`vision_lab/` 包与 `start_vision_lab.ps1`：实验台与主库/主页面彻底隔离，实验数据库与导出位于已忽略的 `experiments/vision_lab/`。
 - `requirements.lock.txt`、`.streamlit/`、`docs/screenshots/`、各包 `__init__.py` 为工程可复现性与易用性补充。
 
 ## 数据、安全与隐私
 
 - 真实用户照片只保存在本机 `data/images/real/`（或 `CHRONOSPACE_IMAGE_ROOT` 指定目录）；数据库只保存相对 POSIX 路径，绝不保存绝对路径或用户原始文件名。
 - 上传图片会被重新编码为 JPG/PNG，自动纠正 EXIF 方向并移除 EXIF/GPS 元数据；不保留原始文件名作为存储名。
-- `.gitignore` 排除 `.venv/`、`.env`、真实/演示数据库、真实/演示图片目录、日志与临时文件；**不要把个人照片、数据库、密钥提交到 Git**。
+- `.gitignore` 排除 `.venv/`、`.venv-vision/`、`models/`（模型权重）、`*.safetensors`/`*.ckpt`/`*.pth`/`*.pt`、`.env`、真实/演示数据库、真实/演示图片目录、日志与临时文件；**不要把个人照片、数据库、密钥或模型权重提交到 Git**。
 - 项目不会自动执行 Git 提交或推送。
-- 本应用不接入在线大模型、不上传照片；日志只记录 ID、数量、状态与异常类型，不记录原始观测属性或密钥。
+- 主应用不接入在线大模型、不上传照片。独立视觉实验模块只从本地加载模型，推理不上传照片（模型仅在部署时从公开仓库下载）；日志只记录 ID、数量、状态与异常类型，不记录原始观测属性或密钥。
 - 演示 JSON 与真实 JSON 通过 `is_demo` 标记及独立数据库/图片目录双重隔离。
 - 真实数据备份：关闭应用后，同时复制 `data/database/chronospace.db` 与 `data/images/real/`；恢复时成对放回。
 
@@ -266,7 +283,7 @@ ChronoSpace/
 可以不激活虚拟环境，直接使用 `.\.venv\Scripts\python.exe -m streamlit run app.py`。当前 `.venv` 由 uv 创建，pip 未安装但依赖完整；要安装新依赖，使用 `uv pip install --python .\.venv\Scripts\python.exe ...` 或重建带 pip 的虚拟环境。确认使用的是 3.11：`.\.venv\Scripts\python.exe --version`。
 
 **Q11：为什么没有真实的识别/实验指标？**  
-V0.1.0 的目标是搭建框架与可运行的基线业务流程，禁止下载大模型、训练模型、伪造算法结果或实验指标。实验中心只展示“暂无实验数据”；见 [docs/roadmap.md](docs/roadmap.md)。
+V0.1.0 主应用的目标是搭建框架与可运行的基线业务流程，不训练模型、不伪造算法结果或实验指标；实验中心只展示“暂无实验数据”。Task 002 已增加**独立的本地视觉实验模块**并记录实际推理耗时/显存，但没有接入主界面/业务，也没有准确率评测，详见 [docs/vision.md](docs/vision.md) 与 [docs/roadmap.md](docs/roadmap.md)。
 
 **Q12：数据在哪里，会不会上传到外部？**  
 全部保存在本机 `data/`（或 `CHRONOSPACE_DATA_DIR`）。应用不调用外部 API，也不自动上传照片；Streamlit 使用统计已在 `.streamlit/config.toml` 中关闭。
@@ -278,11 +295,13 @@ V0.1.0 的目标是搭建框架与可运行的基线业务流程，禁止下载�
 - [研发路线图](docs/roadmap.md)
 - [开发日志与验收记录](docs/development_log.md)
 - [AI 使用记录](docs/ai_usage_log.md)
+- [视觉实验模块：Grounding DINO Tiny 本地部署（Task 002）](docs/vision.md)
+- [视觉识别实验台：识别优化、人工标注与可信评测（Task 003）](docs/vision_lab.md)
 - [演示数据说明](data/samples/README.md)
 
 ## 当前状态
 
 - 版本：V0.1.0
-- 已实际运行：Pytest（107 passed）、Streamlit 真实数据域与演示数据域、浏览器端到端验收（Chrome，临时隔离数据）。
+- 已实际运行：主环境 Pytest（183 passed, 1 skipped，skip 为需 torch 的视觉集成模块）、视觉环境 Pytest（78 passed）、Streamlit 真实数据域与演示数据域、浏览器端到端验收（Chrome，临时隔离数据）；Task 002 的 Grounding DINO Tiny 在本机 RTX 5060 GPU 与 CPU 备用模式下实际推理；Task 003 实验台在四张真实桌面照片上实际运行原始/扩展词表并保留 8 条原始运行记录，独立临时实验库上通过浏览器标注/修改/保存/重载/指标导出端到端验证（见 [docs/vision_lab.md](docs/vision_lab.md)）。
 - 人工审核状态：**待团队成员人工审核**；AI 使用与未确认事项见 [docs/ai_usage_log.md](docs/ai_usage_log.md)。
 - 本项目为 2027 年中国大学生计算机设计大赛（4C）人工智能应用自主选题方向的研发框架；当前实现边界以本文档和路线图为准。

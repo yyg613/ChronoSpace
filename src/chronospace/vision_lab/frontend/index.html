@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --navy: #123b6d;
+      --ink: #172033;
+      --muted: #64748b;
+      --line: #dbe3ee;
+      --bg: #eef2f7;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+    body {
+      font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+      color: var(--ink);
+    }
+    .wrap { width: 100%; height: 100vh; display: flex; flex-direction: column; gap: 8px; padding: 0 2px 2px; }
+    .toolbar {
+      flex: 0 0 auto; min-height: 34px; display: flex; align-items: center;
+      justify-content: space-between; gap: 10px; font-size: 12px; color: #475569;
+      padding: 0 4px; white-space: nowrap; overflow: hidden;
+    }
+    .hint { overflow: hidden; text-overflow: ellipsis; }
+    .hint b { color: #123b6d; font-weight: 600; }
+    .chip {
+      flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px;
+      background: #ffffff; border: 1px solid var(--line); border-radius: 999px;
+      padding: 4px 10px; font-size: 12px; color: #334155;
+    }
+    .chip .dot { width: 7px; height: 7px; border-radius: 50%; background: #2563eb; }
+    .stage {
+      flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center;
+      background:
+        linear-gradient(45deg, rgba(148,163,184,.12) 25%, transparent 25%, transparent 75%, rgba(148,163,184,.12) 75%),
+        linear-gradient(45deg, rgba(148,163,184,.12) 25%, transparent 25%, transparent 75%, rgba(148,163,184,.12) 75%),
+        #f8fafc;
+      background-size: 22px 22px; background-position: 0 0, 11px 11px;
+      border: 1px solid var(--line); border-radius: 10px; overflow: hidden; padding: 8px;
+    }
+    .frame {
+      position: relative; display: inline-block; line-height: 0; max-width: 100%; max-height: 100%;
+      box-shadow: 0 8px 26px rgba(15,23,42,.16); border-radius: 5px; overflow: hidden;
+      touch-action: none; user-select: none; -webkit-user-select: none;
+    }
+    .frame img {
+      display: block; max-width: 100%; max-height: calc(100vh - 94px); width: auto; height: auto;
+      pointer-events: none; user-select: none; -webkit-user-drag: none;
+    }
+    .overlay {
+      position: absolute; inset: 0; cursor: crosshair; overflow: hidden; touch-action: none;
+      outline: none;
+    }
+    .box {
+      position: absolute; border: 2px solid var(--c, #2563eb); border-radius: 3px;
+      background: color-mix(in srgb, var(--c, #2563eb) 8%, transparent);
+      cursor: move; z-index: 2; padding: 0;
+      box-shadow: 0 0 0 1px rgba(255,255,255,.7) inset;
+    }
+    .box.selected {
+      z-index: 5; border-width: 2.5px;
+      box-shadow: 0 0 0 2px rgba(255,255,255,.95), 0 0 0 4px color-mix(in srgb, var(--c, #2563eb) 65%, transparent);
+    }
+    .box-label {
+      position: absolute; left: -2px; top: -22px; height: 21px; max-width: 240px;
+      display: inline-flex; align-items: center; gap: 5px; padding: 0 6px;
+      background: var(--c, #2563eb); color: #ffffff; border-radius: 4px 4px 4px 0;
+      font-size: 11px; font-weight: 600; line-height: 21px; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+      text-shadow: 0 1px 1px rgba(0,0,0,.25);
+    }
+    .box-label .score { font-weight: 500; opacity: .92; }
+    .handle {
+      position: absolute; width: 9px; height: 9px; background: #ffffff;
+      border: 1.5px solid var(--c, #2563eb); border-radius: 2px; z-index: 6;
+      box-shadow: 0 1px 2px rgba(0,0,0,.25);
+    }
+    .handle[data-dir="nw"] { left: -5px; top: -5px; cursor: nwse-resize; }
+    .handle[data-dir="n"]  { left: calc(50% - 4.5px); top: -5px; cursor: ns-resize; }
+    .handle[data-dir="ne"] { right: -5px; top: -5px; cursor: nesw-resize; }
+    .handle[data-dir="e"]  { right: -5px; top: calc(50% - 4.5px); cursor: ew-resize; }
+    .handle[data-dir="se"] { right: -5px; bottom: -5px; cursor: nwse-resize; }
+    .handle[data-dir="s"]  { left: calc(50% - 4.5px); bottom: -5px; cursor: ns-resize; }
+    .handle[data-dir="sw"] { left: -5px; bottom: -5px; cursor: nesw-resize; }
+    .handle[data-dir="w"]  { left: -5px; top: calc(50% - 4.5px); cursor: ew-resize; }
+    .empty {
+      color: var(--muted); font-size: 13px; text-align: center; padding: 28px 18px;
+      background: #ffffff; border-radius: 10px; border: 1px dashed #cbd5e1; line-height: 1.7;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .box { transition: box-shadow .08s ease; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="toolbar">
+      <div class="hint"><b>拖拽空白处</b> 画新框 · <b>拖动框内</b> 移动 · <b>拖动四角/边</b> 调整大小 · 点击选中 · 按 Delete 删除</div>
+      <div class="chip"><span class="dot"></span><span id="selection-label">未选中</span></div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="empty" id="empty" style="display:none"></div>
+      <div class="frame" id="frame" style="display:none">
+        <img id="photo" alt="待标注图片预览" draggable="false" />
+        <div class="overlay" id="overlay" tabindex="0" aria-label="交互式标注画布"></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      "use strict";
+      const HANDLE_DIRS = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
+      const MIN_DRAW = 0.012;
+      const MIN_SIDE = 0.004;
+      let args = {};
+      let boxes = [];
+      let selectedId = null;
+      let drag = null;
+      let imageSrc = "";
+      let latestNonce = "";
+      let nonceCounter = 0;
+      let dragStartWasSelected = false;
+
+      const empty = document.getElementById("empty");
+      const frame = document.getElementById("frame");
+      const overlay = document.getElementById("overlay");
+      const photo = document.getElementById("photo");
+      const selectionLabel = document.getElementById("selection-label");
+
+      function post(type, payload) {
+        window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type: type }, payload), "*");
+      }
+      function ready() { post("streamlit:componentReady", { apiVersion: 1 }); }
+      function setValue(value) {
+        post("streamlit:setComponentValue", { value: value, dataType: "json" });
+      }
+
+      function clamp(value, lo, hi) { return Math.min(hi, Math.max(lo, value)); }
+      function clamp01(value) { return clamp(value, 0, 1); }
+      function round6(value) { return Math.round(value * 1000000) / 1000000; }
+      function cloneBox(b) {
+        return {
+          id: b.id, category: b.category, label: b.label,
+          bounding_box: b.bounding_box.slice(0, 4),
+          confidence: (b.confidence === undefined ? null : b.confidence),
+          source: b.source || "manual",
+          attributes: Object.assign({}, b.attributes || {}),
+          color: b.color || "#2563eb"
+        };
+      }
+      function serializable(boxesNow) {
+        return boxesNow.map(function (b) {
+          return {
+            id: b.id, category: b.category, label: b.label,
+            bounding_box: b.bounding_box.map(round6),
+            confidence: (b.confidence === undefined ? null : b.confidence),
+            source: b.source || "manual",
+            attributes: Object.assign({}, b.attributes || {})
+          };
+        });
+      }
+      function selectedBox() {
+        return boxes.find(function (b) { return b.id === selectedId; }) || null;
+      }
+      function emit(action, extra) {
+        const nonce = String(Date.now()) + "-" + (++nonceCounter);
+        latestNonce = nonce;
+        const value = Object.assign({
+          nonce: nonce, action: action, selected_id: selectedId,
+          annotations: serializable(boxes)
+        }, extra || {});
+        setValue(value);
+      }
+      function updateSelectionLabel() {
+        const box = selectedBox();
+        selectionLabel.textContent = box ? ("已选中：" + box.label + " · " + box.id.slice(0, 12)) : "未选中";
+      }
+      function renderBoxes() {
+        overlay.querySelectorAll(".box").forEach(function (node) { node.remove(); });
+        boxes.forEach(function (box) {
+          const [x1, y1, x2, y2] = box.bounding_box;
+          const el = document.createElement("div");
+          el.className = "box" + (box.id === selectedId ? " selected" : "");
+          el.dataset.boxId = box.id;
+          el.style.left = (x1 * 100) + "%";
+          el.style.top = (y1 * 100) + "%";
+          el.style.width = Math.max(0.1, (x2 - x1) * 100) + "%";
+          el.style.height = Math.max(0.1, (y2 - y1) * 100) + "%";
+          el.style.setProperty("--c", box.color || "#2563eb");
+
+          const label = document.createElement("div");
+          label.className = "box-label";
+          const name = document.createElement("span");
+          name.className = "name";
+          name.textContent = box.label;
+          label.appendChild(name);
+          if (box.confidence !== null && box.confidence !== undefined) {
+            const score = document.createElement("span");
+            score.className = "score";
+            score.textContent = Number(box.confidence).toFixed(2);
+            label.appendChild(score);
+          }
+          if (y1 < 0.05) { label.style.top = "2px"; label.style.left = "2px"; label.style.borderRadius = "3px"; }
+          el.appendChild(label);
+
+          if (box.id === selectedId) {
+            HANDLE_DIRS.forEach(function (dir) {
+              const h = document.createElement("div");
+              h.className = "handle";
+              h.dataset.dir = dir;
+              h.dataset.boxId = box.id;
+              el.appendChild(h);
+            });
+          }
+          overlay.appendChild(el);
+        });
+        updateSelectionLabel();
+      }
+      function pointerUnit(event) {
+        const rect = overlay.getBoundingClientRect();
+        return {
+          x: clamp01((event.clientX - rect.left) / Math.max(1, rect.width)),
+          y: clamp01((event.clientY - rect.top) / Math.max(1, rect.height))
+        };
+      }
+      function makeManualBox() {
+        const category = args.default_category || "cup";
+        const label = args.default_label || "水杯";
+        return {
+          id: "manual-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7),
+          category: category, label: label, bounding_box: [0, 0, 0, 0],
+          confidence: null, source: "manual", attributes: {},
+          color: args.default_color || "#2563eb"
+        };
+      }
+      function onPointerDown(event) {
+        if (event.button !== undefined && event.button !== 0) return;
+        event.preventDefault();
+        overlay.focus({ preventScroll: true });
+        const point = pointerUnit(event);
+        const target = event.target;
+        dragStartWasSelected = false;
+        if (target && target.classList && target.classList.contains("handle")) {
+          const box = boxes.find(function (b) { return b.id === target.dataset.boxId; });
+          if (!box) return;
+          dragStartWasSelected = selectedId === box.id;
+          selectedId = box.id;
+          drag = { mode: "resize", dir: target.dataset.dir, boxId: box.id, start: point, origin: box.bounding_box.slice(0, 4), changed: false, wasSelected: dragStartWasSelected };
+          renderBoxes();
+        } else if (target && target.classList && target.classList.contains("box")) {
+          const box = boxes.find(function (b) { return b.id === target.dataset.boxId; });
+          if (!box) return;
+          dragStartWasSelected = selectedId === box.id;
+          selectedId = box.id;
+          drag = { mode: "move", boxId: box.id, start: point, origin: box.bounding_box.slice(0, 4), changed: false, wasSelected: dragStartWasSelected };
+          renderBoxes();
+        } else {
+          const box = makeManualBox();
+          box.bounding_box = [point.x, point.y, point.x, point.y];
+          boxes.push(box);
+          selectedId = box.id;
+          drag = { mode: "draw", boxId: box.id, start: point, origin: [point.x, point.y, point.x, point.y], changed: false, isNew: true };
+          renderBoxes();
+        }
+        window.addEventListener("pointermove", onPointerMove);
+        window.addEventListener("pointerup", onPointerUp);
+        window.addEventListener("pointercancel", onPointerUp);
+      }
+      function onPointerMove(event) {
+        if (!drag) return;
+        event.preventDefault();
+        const point = pointerUnit(event);
+        const box = boxes.find(function (b) { return b.id === drag.boxId; });
+        if (!box) return;
+        const dx = point.x - drag.start.x;
+        const dy = point.y - drag.start.y;
+        const o = drag.origin;
+        if (drag.mode === "draw") {
+          box.bounding_box = [Math.min(o[0], point.x), Math.min(o[1], point.y), Math.max(o[0], point.x), Math.max(o[1], point.y)];
+          drag.changed = (box.bounding_box[2] - box.bounding_box[0] >= MIN_DRAW) && (box.bounding_box[3] - box.bounding_box[1] >= MIN_DRAW);
+        } else if (drag.mode === "move") {
+          const width = o[2] - o[0], height = o[3] - o[1];
+          const nx = clamp(o[0] + dx, 0, 1 - width), ny = clamp(o[1] + dy, 0, 1 - height);
+          box.bounding_box = [nx, ny, nx + width, ny + height];
+          drag.changed = Math.abs(dx) > 0.0005 || Math.abs(dy) > 0.0005;
+        } else if (drag.mode === "resize") {
+          let x1 = o[0], y1 = o[1], x2 = o[2], y2 = o[3];
+          if (drag.dir.includes("w")) x1 = clamp(o[0] + dx, 0, x2 - MIN_SIDE);
+          if (drag.dir.includes("e")) x2 = clamp(o[2] + dx, x1 + MIN_SIDE, 1);
+          if (drag.dir.includes("n")) y1 = clamp(o[1] + dy, 0, y2 - MIN_SIDE);
+          if (drag.dir.includes("s")) y2 = clamp(o[3] + dy, y1 + MIN_SIDE, 1);
+          box.bounding_box = [x1, y1, x2, y2];
+          drag.changed = Math.abs(dx) > 0.0005 || Math.abs(dy) > 0.0005;
+        }
+        renderBoxes();
+      }
+      function onPointerUp(event) {
+        if (!drag) return;
+        event.preventDefault();
+        const finished = drag;
+        drag = null;
+        window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("pointerup", onPointerUp);
+        window.removeEventListener("pointercancel", onPointerUp);
+        const box = boxes.find(function (b) { return b.id === finished.boxId; });
+        if (!box) return;
+        if (finished.mode === "draw") {
+          const [x1, y1, x2, y2] = box.bounding_box;
+          if (x2 - x1 < MIN_DRAW || y2 - y1 < MIN_DRAW) {
+            boxes = boxes.filter(function (b) { return b.id !== box.id; });
+            selectedId = null;
+            renderBoxes();
+            return;
+          }
+          box.bounding_box = box.bounding_box.map(round6);
+          renderBoxes();
+          emit("add_box", { box_id: box.id });
+          return;
+        }
+        if (finished.changed) {
+          box.bounding_box = box.bounding_box.map(round6);
+          renderBoxes();
+          emit("update_box", { box_id: box.id });
+        } else if (!finished.wasSelected) {
+          renderBoxes();
+          emit("select", {});
+        }
+      }
+      function deleteSelected() {
+        const box = selectedBox();
+        if (!box) return;
+        const index = boxes.indexOf(box);
+        boxes = boxes.filter(function (b) { return b.id !== box.id; });
+        const next = boxes[Math.min(index, boxes.length - 1)];
+        selectedId = next ? next.id : null;
+        renderBoxes();
+        emit("delete_box", { box_id: box.id });
+      }
+      overlay.addEventListener("pointerdown", onPointerDown);
+      document.addEventListener("keydown", function (event) {
+        if ((event.key === "Delete" || event.key === "Backspace") && selectedId) {
+          const tag = (event.target && event.target.tagName) ? event.target.tagName.toLowerCase() : "";
+          if (tag === "input" || tag === "textarea" || (event.target && event.target.isContentEditable)) return;
+          event.preventDefault();
+          deleteSelected();
+        }
+      });
+
+      function onRender(message) {
+        args = message.args || {};
+        const newSrc = args.image_data_url || "";
+        if (newSrc !== imageSrc) {
+          imageSrc = newSrc;
+          if (imageSrc) {
+            photo.src = imageSrc;
+            frame.style.display = "inline-block";
+            empty.style.display = "none";
+          } else {
+            frame.style.display = "none";
+            empty.style.display = "block";
+          }
+        }
+        if (!imageSrc) {
+          empty.textContent = args.empty_text || "暂无可标注图片，请先将真实照片放入数据集目录。";
+        }
+        if (!drag) {
+          boxes = (args.annotations || []).map(cloneBox);
+          selectedId = args.selected_id || null;
+          if (selectedId && !boxes.some(function (b) { return b.id === selectedId; })) selectedId = null;
+          renderBoxes();
+        }
+      }
+      photo.addEventListener("load", function () { renderBoxes(); });
+      window.addEventListener("message", function (event) {
+        if (!event.data || event.data.type !== "streamlit:render") return;
+        onRender(event.data);
+      });
+      ready();
+    })();
+  </script>
+</body>
+</html>

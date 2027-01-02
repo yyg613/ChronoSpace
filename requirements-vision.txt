@@ -1,0 +1,16 @@
+# ChronoSpace 视觉实验环境（独立于主应用 .venv）
+# PyTorch / torchvision 由 setup_vision.ps1 按显卡情况单独安装：
+#   GPU: torch==2.7.1+cu128, torchvision==0.22.1+cu128
+#   CPU: torch==2.7.1+cpu,  torchvision==0.22.1+cpu
+transformers==4.57.6
+safetensors==0.8.0
+huggingface-hub>=0.34.0,<1.0
+tokenizers>=0.22.0,<0.23.0
+numpy>=1.26,<3
+Pillow>=10,<13
+pydantic>=2.9,<3
+
+# Task 003：独立视觉实验台（Streamlit 页面）与测试
+streamlit==1.69.0
+pandas==3.1.2
+pytest>=8,<10

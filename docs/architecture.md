@@ -10,7 +10,9 @@ ChronoSpace V0.1.0 是**模块化单体**的本地研发框架，目标是把“
 - 位置是检测框的归一化二维画面坐标，不是现实世界坐标；
 - 变化事件是可解释的基线规则推断，不是物理世界事实或生成式模型输出；
 - 身份关联基线只做“同名同类别且两侧都唯一”的简单规则，不是原创算法；
-- 未接入真实检测/特征模型，不下载权重、不训练模型、不调用在线 API；
+- 主应用业务/数据库/Streamlit 未接入真实检测或特征模型、不调用在线 API、不训练模型；**Task 002** 另提供独立的本地视觉实验模块 `vision/`（Grounding DINO Tiny，预训练权重从公开仓库下载到本地，仅独立脚本推理，未接入主业务流程），详见 [vision.md](vision.md)；
+- **Task 003** 在 `vision_lab.py`、`start_vision_lab.ps1` 与 `src/chronospace/vision_lab/` 中新增独立视觉识别实验台：拥有独立 SQLite 实验库（`experiments/vision_lab/lab.sqlite`，已忽略）、独立 Streamlit 页面、交互式标注画布、原始预测/标注版本/历史只追加保护、同类别 NMS、扩展词表与人工确认标注上的 P/R/F1 评测；不导入主应用容器/主数据库模型，不修改主业务或主界面，详见 [vision_lab.md](vision_lab.md)；
+- **Task 004** 在实验台内新增「实例分割与裁剪」模式：本地 SAM 2.1 Tiny（`models/sam2.1-hiera-tiny/`，Apache-2.0，离线、GPU 优先/CPU 备用）以 Grounding DINO 检测框或人工点/框提示生成原分辨率掩码；独立追加保存 SAM 模型掩码（`segmentations`）、人工版本/确认掩码（`mask_revisions`）与操作历史（`mask_history`），原始框仍在 `raw_predictions`；原分辨率三类裁剪与透明 RGBA 抠图落盘在已忽略 `experiments/vision_lab/{masks,crops}/`；实验库首次升级前自动 SQLite 备份，未改主业务/主库/主界面、未训练、未接入多模态识别或身份关联（仅预留 `list_recognition_objects` 接口），详见 [segmentation.md](segmentation.md)；
 - “实验中心”只有框架，没有真实实验指标。
 
 系统的核心数据原则直接体现在架构中：
@@ -233,7 +235,7 @@ sequenceDiagram
 
 | 接口 | 文件 | 输入 | 输出 | V0.1 实现 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| `ObjectDetector` | `perception/base.py` | `SceneImage`（RGB `uint8` 数组 + 可选路径） | `list[DetectedObject]` | `ManualDetector`（返回人工结果副本）、`MockDetector`（固定模拟结果，`is_mock=True`，不读图片） | 真实检测模型待接入 |
+| `ObjectDetector` | `perception/base.py` | `SceneImage`（RGB `uint8` 数组 + 可选路径） | `list[DetectedObject]` | 主流程：`ManualDetector`、`MockDetector`；Task 002 独立视觉模块：`chronospace.vision.detector.GroundingDinoDetector`（本地零样本检测，尚未接入主流程） | 实验实现已验证；主流程集成待办 |
 | `FeatureExtractor` | `perception/base.py` | `ImageRegion`（RGB 数组 + 可选归一化框） | 一维 `np.ndarray` 特征向量 | 无 | **待开发**；已明确标记，不伪造 |
 | `EntityMatcher` | `matching/base.py` | 同空间 `Sequence[Entity]`、当前 `Sequence[Observation]` | `MatchResult`（逐观测的 matched/unmatched/ambiguous、候选、分数、原因） | `BaselineEntityMatcher`（唯一同名同类别规则） | 可替换，已验证独立测试 |
 | `SimilarityCalculator` | `matching/base.py` | 两个一维特征向量 | `float` 相似度 | `CosineSimilarityCalculator` | 已实现；零向量/维度/非有限值/空向量明确抛 `InvalidFeatureVectorError`（`ValueError` 子类） |
@@ -284,4 +286,4 @@ app = build_container(
 - 基线位置判断仅对固定机位、相同机位标识、同实体单条观测的归一化中心点位移有效；未做透视、分辨率或相机姿态校正。
 - `create_all` 不是迁移工具；未来数据库结构变化需要引入 Alembic 或兼容迁移方案。
 - ORM 不可变守卫防止正常应用路径和普通 ORM 误改；能直接写 SQLite 文件或执行原生 SQL 的用户不在应用层保护范围内。
-- OpenCV 已在依赖中，但 V0.1 基线没有使用视觉模型或复杂图像算法；不要把依赖存在误解为已实现特征提取/目标检测。
+- OpenCV 已在主应用依赖中，但 V0.1 基线没有使用视觉模型或复杂图像算法。Task 002 的 Grounding DINO Tiny 检测、Task 003 的实验台标注/评测与 Task 004 的 SAM 2.1 Tiny 分割/裁剪均在独立 `.venv-vision` 与独立实验目录中运行，尚未接入主流程；不要把依赖存在误解为已完成真实分割精度评测、特征提取、实体匹配或生产化目标检测。
