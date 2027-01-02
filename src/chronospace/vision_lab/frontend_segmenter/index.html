@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --navy: #123b6d; --blue: #2563eb; --ink: #172033; --muted: #64748b;
+      --line: #dbe3ee; --bg: #f8fafc;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+    body { font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; color: var(--ink); }
+    button { font-family: inherit; }
+    .seg-wrap { width: 100%; height: 100vh; display: flex; flex-direction: column; gap: 8px; padding: 0 2px 2px; }
+    .toolbar {
+      flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 6px 10px; padding: 7px 8px; background: #fff; border: 1px solid var(--line); border-radius: 10px;
+      font-size: 12px; color: #475569;
+    }
+    .tool-group { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+    .tool-btn, .toggle-btn, .zoom-btn {
+      border: 1px solid #d8e1ed; background: #f8fafc; color: #334155; border-radius: 7px;
+      padding: 5px 8px; line-height: 1.25; font-size: 12px; cursor: pointer; white-space: nowrap;
+      transition: all .12s ease;
+    }
+    .tool-btn:hover, .toggle-btn:hover, .zoom-btn:hover { border-color: #9db7dd; background: #eff6ff; color: #123b6d; }
+    .tool-btn.active { background: var(--navy); border-color: var(--navy); color: #fff; font-weight: 600; }
+    .toggle-btn.on { background: #eaf2ff; border-color: #b9d0f5; color: #1d4ed8; font-weight: 600; }
+    .zoom-btn { padding: 5px 7px; font-weight: 600; }
+    .zoom-readout { min-width: 42px; text-align: center; font-size: 11px; color: #475569; font-variant-numeric: tabular-nums; }
+    .sep { width: 1px; height: 20px; background: #e2e8f0; margin: 0 2px; }
+    .stage {
+      flex: 1 1 auto; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center;
+      background:
+        linear-gradient(45deg, rgba(148,163,184,.14) 25%, transparent 25%, transparent 75%, rgba(148,163,184,.14) 75%),
+        linear-gradient(45deg, rgba(148,163,184,.14) 25%, transparent 25%, transparent 75%, rgba(148,163,184,.14) 75%),
+        #f1f5f9;
+      background-size: 22px 22px; background-position: 0 0, 11px 11px;
+      border: 1px solid var(--line); border-radius: 11px; overflow: hidden; padding: 8px;
+      cursor: default; touch-action: none; user-select: none; -webkit-user-select: none;
+    }
+    .stage.panning { cursor: grab; }
+    .stage.panning.dragging { cursor: grabbing; }
+    .stage.ready { cursor: default; }
+    .stage.tool-point { cursor: crosshair; }
+    .stage.tool-box { cursor: crosshair; }
+    .stage.panning { cursor: grab; }
+    .frame {
+      position: relative; flex: 0 0 auto; line-height: 0; display: none;
+      transform-origin: center center; will-change: transform; border-radius: 5px; overflow: visible;
+      box-shadow: 0 10px 30px rgba(15,23,42,.20);
+    }
+    .frame .plate {
+      position: absolute; inset: 0; overflow: hidden; border-radius: 5px; background: #e2e8f0;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.4); pointer-events: none;
+    }
+    .frame img { display: block; width: 100%; height: 100%; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+    .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; }
+    .masks { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+    .mask-item { position: absolute; inset: 0; }
+    .mask-item img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; }
+    .mask-item .mask-fill { opacity: .82; }
+    .mask-item.selected .mask-fill { opacity: 1; }
+    .mask-item .mask-contour { opacity: .82; }
+    .mask-item.selected .mask-contour { opacity: 1; filter: drop-shadow(0 0 2.5px rgba(255,255,255,.95)) drop-shadow(0 0 3px rgba(255,255,255,.7)); }
+    .sboxes, .points { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+    .sbox {
+      position: absolute; border: 1.7px solid var(--c, #2563eb); border-radius: 2px;
+      box-shadow: 0 0 0 1px rgba(255,255,255,.45) inset; pointer-events: none;
+    }
+    .sbox.selected {
+      border-width: 2.6px; box-shadow: 0 0 0 1.5px rgba(255,255,255,.95), 0 0 0 3px rgba(15,23,42,.28);
+      z-index: 5;
+    }
+    .sbox-label {
+      position: absolute; left: -1.7px; top: -21px; height: 21px; max-width: 250px; display: inline-flex; align-items: center;
+      gap: 4px; padding: 0 6px; background: var(--c, #2563eb); color: #fff; border-radius: 4px 4px 4px 0;
+      font-size: 11px; line-height: 21px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      text-shadow: 0 1px 1px rgba(0,0,0,.28); letter-spacing: 0;
+    }
+    .sbox-label .q { font-weight: 500; opacity: .9; }
+    .prompt-box {
+      position: absolute; border: 1.8px dashed #f97316; border-radius: 2px; z-index: 4;
+      pointer-events: none; box-shadow: 0 0 0 1px rgba(255,255,255,.35);
+    }
+    .point {
+      position: absolute; width: 20px; height: 20px; margin-left: -10px; margin-top: -10px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; line-height: 1;
+      color: #fff; border: 2px solid #fff; z-index: 8; pointer-events: none;
+      box-shadow: 0 2px 8px rgba(15,23,42,.35);
+    }
+    .point.pos { background: #16a34a; }
+    .point.neg { background: #dc2626; }
+    .draft-box {
+      position: absolute; display: none; border: 2px dashed #f97316; background: rgba(249,115,22,.12);
+      z-index: 9; pointer-events: none; border-radius: 2px;
+    }
+    .empty {
+      color: var(--muted); font-size: 13px; text-align: center; padding: 28px 18px; line-height: 1.8;
+      background: #fff; border-radius: 10px; border: 1px dashed #cbd5e1; max-width: 420px;
+    }
+    .hud {
+      position: absolute; left: 12px; bottom: 12px; z-index: 20; display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+      pointer-events: none; max-width: calc(100% - 24px);
+    }
+    .hud-chip {
+      display: inline-flex; align-items: center; gap: 5px; background: rgba(255,255,255,.93); color: #334155;
+      border: 1px solid rgba(203,213,225,.9); border-radius: 999px; padding: 4px 9px; font-size: 11px; line-height: 1.25;
+      box-shadow: 0 2px 8px rgba(15,23,42,.07); backdrop-filter: blur(3px);
+    }
+    .hud-chip b { color: #123b6d; font-weight: 650; }
+    .hud-chip.busy { color: #92400e; background: rgba(255,251,235,.96); border-color: #fde68a; }
+    .hint-float {
+      position: absolute; right: 12px; top: 10px; z-index: 20; background: rgba(15,23,42,.68); color: #fff;
+      font-size: 11px; line-height: 1.45; padding: 5px 9px; border-radius: 7px; pointer-events: none; max-width: 55%;
+      backdrop-filter: blur(2px);
+    }
+    .hide-fill .mask-fill { display: none !important; }
+    .hide-contour .mask-contour { display: none !important; }
+    .hide-boxes .sbox { display: none !important; }
+    .hide-boxes .prompt-box { display: none !important; }
+    @media (max-width: 620px) { .hint-float { display: none; } .toolbar { padding: 6px; } .tool-btn, .toggle-btn, .zoom-btn { padding: 4px 6px; font-size: 11px; } }
+  </style>
+</head>
+<body>
+  <div class="seg-wrap">
+    <div class="toolbar">
+      <div class="tool-group" id="tool-group">
+        <button type="button" class="tool-btn active" id="tool-select" data-tool="select" title="点击物体或框选中；点击空白取消选择">▣ 选择</button>
+        <button type="button" class="tool-btn" id="tool-point" data-tool="point" title="左键点击物体添加正向提示点；右键点击无关区域添加排除提示点">＋ 点提示</button>
+        <button type="button" class="tool-btn" id="tool-box" data-tool="box" title="鼠标拖拽绘制矩形框作为分割提示">▭ 画框</button>
+        <button type="button" class="tool-btn" id="tool-pan" data-tool="pan" title="拖拽平移画面；任何模式下按住空格也可平移">✥ 平移</button>
+      </div>
+      <div class="tool-group" id="toggle-group">
+        <button type="button" class="toggle-btn on" id="toggle-fill" title="显示/隐藏半透明分割区域">遮罩</button>
+        <button type="button" class="toggle-btn on" id="toggle-contour" title="显示/隐藏物体轮廓">轮廓</button>
+        <button type="button" class="toggle-btn on" id="toggle-boxes" title="显示/隐藏矩形框">矩形框</button>
+        <button type="button" class="toggle-btn" id="toggle-others" title="仅显示当前选中物体，隐藏其他物体标记">仅选中</button>
+        <span class="sep"></span>
+        <button type="button" class="zoom-btn" id="zoom-out" title="缩小">−</button>
+        <span class="zoom-readout" id="zoom-label">100%</span>
+        <button type="button" class="zoom-btn" id="zoom-in" title="放大">＋</button>
+        <button type="button" class="zoom-btn" id="zoom-reset" title="恢复适应窗口">适应</button>
+      </div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="empty" id="empty">暂无可分割图片。</div>
+      <div class="frame" id="frame">
+        <div class="plate">
+          <img class="photo" id="photo" alt="原图预览（只读）" />
+          <div class="masks" id="masks"></div>
+        </div>
+        <div class="sboxes" id="sboxes"></div>
+        <div class="prompt-box" id="prompt-box" style="display:none"></div>
+        <div class="points" id="points"></div>
+        <div class="draft-box" id="draft-box"></div>
+      </div>
+      <div class="hint-float" id="hint-float">滚轮缩放 · 空格/中键+拖拽平移 · Ctrl+Z 撤销</div>
+      <div class="hud" id="hud">
+        <span class="hud-chip" id="hud-mode"><b>选择</b> 模式</span>
+        <span class="hud-chip" id="hud-selected">未选中物体</span>
+        <span class="hud-chip" id="hud-busy" style="display:none">处理中…</span>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      "use strict";
+      const stage = document.getElementById("stage");
+      const frame = document.getElementById("frame");
+      const photo = document.getElementById("photo");
+      const masksEl = document.getElementById("masks");
+      const boxesEl = document.getElementById("sboxes");
+      const pointsEl = document.getElementById("points");
+      const promptBoxEl = document.getElementById("prompt-box");
+      const draftBoxEl = document.getElementById("draft-box");
+      const emptyEl = document.getElementById("empty");
+      const zoomLabel = document.getElementById("zoom-label");
+      const hudMode = document.getElementById("hud-mode");
+      const hudSelected = document.getElementById("hud-selected");
+      const hudBusy = document.getElementById("hud-busy");
+      const hintFloat = document.getElementById("hint-float");
+      const toolButtons = Array.from(document.querySelectorAll(".tool-btn"));
+      const toggleFill = document.getElementById("toggle-fill");
+      const toggleContour = document.getElementById("toggle-contour");
+      const toggleBoxes = document.getElementById("toggle-boxes");
+      const toggleOthers = document.getElementById("toggle-others");
+      const root = document.documentElement;
+
+      let args = {};
+      let imageSrc = "";
+      let imageKey = "";
+      let selectedId = null;
+      let tool = "select";
+      let scale = 1, panX = 0, panY = 0;
+      let baseW = 0, baseH = 0;
+      let spaceDown = false;
+      let drag = null;
+      let awaiting = false;
+      let awaitTimer = null;
+      let nonceCounter = 0;
+      let latestNonce = "";
+      const toolLabels = { select: "选择", point: "点提示", box: "画框", pan: "平移" };
+      const STORAGE_TOOL = "chronospace.seg.tool";
+      const STORAGE_TOGGLES = "chronospace.seg.toggles";
+      const STORAGE_VIEW_PREFIX = "chronospace.seg.view.";
+      try {
+        const savedTool = window.localStorage.getItem(STORAGE_TOOL);
+        if (savedTool && toolLabels[savedTool]) tool = savedTool;
+        const savedToggles = JSON.parse(window.localStorage.getItem(STORAGE_TOGGLES) || "null");
+        if (savedToggles && typeof savedToggles === "object") {
+          toggleFill.classList.toggle("on", savedToggles.fill !== false);
+          toggleContour.classList.toggle("on", savedToggles.contour !== false);
+          toggleBoxes.classList.toggle("on", savedToggles.boxes !== false);
+          toggleOthers.classList.toggle("on", savedToggles.others === true);
+        }
+      } catch (e) { /* localStorage 不可用时退化为会话内默认值 */ }
+
+      function post(type, payload) {
+        window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type: type }, payload), "*");
+      }
+      function ready() { post("streamlit:componentReady", { apiVersion: 1 }); }
+      function setValue(value) { post("streamlit:setComponentValue", { value: value, dataType: "json" }); }
+      function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+      function clamp01(v) { return clamp(v, 0, 1); }
+      function maskById(id) {
+        const list = args.masks || [];
+        for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+        return null;
+      }
+      function setBusy(value) {
+        awaiting = !!value;
+        hudBusy.style.display = value ? "inline-flex" : "none";
+        if (awaitTimer) { clearTimeout(awaitTimer); awaitTimer = null; }
+        if (value) {
+          awaitTimer = setTimeout(function () { awaiting = false; hudBusy.style.display = "none"; }, 30000);
+        }
+      }
+      function emit(action, extra) {
+        const nonce = Date.now().toString(36) + "-" + (++nonceCounter).toString(36);
+        latestNonce = nonce;
+        if (action === "point" || action === "box" || action === "undo") setBusy(true);
+        setValue(Object.assign({ nonce: nonce, action: action, selected_id: selectedId }, extra || {}));
+      }
+      function storageSet(key, value) {
+        try { window.localStorage.setItem(key, value); } catch (e) {}
+      }
+      function storageGet(key) {
+        try { return window.localStorage.getItem(key); } catch (e) { return null; }
+      }
+      function persistTool() { storageSet(STORAGE_TOOL, tool); }
+      function persistToggles() {
+        storageSet(STORAGE_TOGGLES, JSON.stringify({
+          fill: toggleFill.classList.contains("on"),
+          contour: toggleContour.classList.contains("on"),
+          boxes: toggleBoxes.classList.contains("on"),
+          others: toggleOthers.classList.contains("on")
+        }));
+      }
+      function saveView() {
+        if (!imageKey) return;
+        storageSet(STORAGE_VIEW_PREFIX + imageKey, JSON.stringify({ scale: scale, panX: panX, panY: panY }));
+      }
+      function loadStoredView() {
+        if (!imageKey) return null;
+        try {
+          const raw = storageGet(STORAGE_VIEW_PREFIX + imageKey);
+          if (!raw) return null;
+          const v = JSON.parse(raw);
+          if (!v || !isFinite(v.scale) || !isFinite(v.panX) || !isFinite(v.panY)) return null;
+          return { scale: clamp(Number(v.scale), 0.35, 10), panX: Number(v.panX), panY: Number(v.panY) };
+        } catch (e) { return null; }
+      }
+
+      // ---------------------------------------------------------------- view
+      function applyTransform() {
+        frame.style.transform = "translate(" + panX.toFixed(2) + "px," + panY.toFixed(2) + "px) scale(" + scale.toFixed(4) + ")";
+        zoomLabel.textContent = Math.round(scale * 100) + "%";
+      }
+      function fit() {
+        if (!photo.naturalWidth || !photo.naturalHeight) return;
+        const sw = Math.max(120, stage.clientWidth - 16);
+        const sh = Math.max(120, stage.clientHeight - 16);
+        const aspect = photo.naturalWidth / photo.naturalHeight;
+        let w = sw, h = w / aspect;
+        if (h > sh) { h = sh; w = h * aspect; }
+        baseW = Math.max(40, w); baseH = Math.max(40, h);
+        frame.style.width = baseW.toFixed(2) + "px";
+        frame.style.height = baseH.toFixed(2) + "px";
+        frame.style.display = "block";
+        emptyEl.style.display = "none";
+        scale = 1; panX = 0; panY = 0;
+        applyTransform();
+      }
+      function resetView() { fit(); }
+      function fitAndRestore() {
+        fit();
+        const saved = loadStoredView();
+        if (saved) { scale = saved.scale; panX = saved.panX; panY = saved.panY; applyTransform(); }
+        saveView();
+      }
+      function zoomAt(newScale, clientX, clientY) {
+        if (!photo.naturalWidth) return;
+        const sr = stage.getBoundingClientRect();
+        const cx = clientX - sr.left - sr.width / 2;
+        const cy = clientY - sr.top - sr.height / 2;
+        const old = scale;
+        const next = clamp(newScale, 0.35, 10);
+        if (Math.abs(next - old) < 0.0001) return;
+        panX = cx - (cx - panX) * (next / old);
+        panY = cy - (cy - panY) * (next / old);
+        scale = next;
+        applyTransform();
+        saveView();
+      }
+      function updateToolUI() {
+        toolButtons.forEach(function (btn) { btn.classList.toggle("active", btn.dataset.tool === tool); });
+        stage.classList.toggle("panning", tool === "pan" || spaceDown);
+        stage.classList.toggle("tool-point", tool === "point" && !spaceDown);
+        stage.classList.toggle("tool-box", tool === "box" && !spaceDown);
+        hudMode.innerHTML = "<b>" + toolLabels[tool] + "</b> 模式" + (spaceDown && tool !== "pan" ? " · 临时平移" : "");
+        if (tool === "point") hintFloat.textContent = "左键：添加正向提示点 · 右键：添加排除提示点 · 可连续点击";
+        else if (tool === "box") hintFloat.textContent = "按住左键拖拽画提示框 · 松开后重新分割";
+        else if (tool === "pan") hintFloat.textContent = "按住左键拖拽平移 · 滚轮缩放 · 点击「适应」复位";
+        else hintFloat.textContent = "点击物体/框选中 · 滚轮缩放 · 空格或中键+拖拽平移 · Ctrl+Z 撤销";
+      }
+      function updateHudSelected() {
+        const mask = maskById(selectedId);
+        if (!mask) { hudSelected.textContent = "未选中物体"; return; }
+        const q = (mask.predicted_iou !== null && mask.predicted_iou !== undefined) ? " · 质量 " + Number(mask.predicted_iou).toFixed(2) : "";
+        hudSelected.textContent = mask.label + " · " + mask.category + q + (mask.confirmed ? " · 已确认" : "");
+      }
+      function applyVisibility() {
+        root.classList.toggle("hide-fill", !toggleFill.classList.contains("on"));
+        root.classList.toggle("hide-contour", !toggleContour.classList.contains("on"));
+        root.classList.toggle("hide-boxes", !toggleBoxes.classList.contains("on"));
+        const only = toggleOthers.classList.contains("on");
+        const hideOthers = only && !!selectedId;
+        masksEl.querySelectorAll(".mask-item").forEach(function (el) {
+          const isSel = el.dataset.id === selectedId;
+          el.classList.toggle("selected", isSel);
+          el.style.display = (hideOthers && !isSel) ? "none" : "";
+        });
+        boxesEl.querySelectorAll(".sbox").forEach(function (el) {
+          const isSel = el.dataset.id === selectedId;
+          el.classList.toggle("selected", isSel);
+          el.style.display = (hideOthers && !isSel) ? "none" : "";
+        });
+        updateHudSelected();
+      }
+      function renderMasks() {
+        const parts = [];
+        (args.masks || []).forEach(function (m) {
+          if (!m.fill_url && !m.contour_url) return;
+          parts.push(
+            '<div class="mask-item" data-id="' + escAttr(m.id) + '">' +
+            (m.fill_url ? '<img class="mask-fill" alt="" draggable="false" src="' + m.fill_url + '">' : "") +
+            (m.contour_url ? '<img class="mask-contour" alt="" draggable="false" src="' + m.contour_url + '">' : "") +
+            "</div>"
+          );
+        });
+        masksEl.innerHTML = parts.join("");
+      }
+      function renderBoxes() {
+        const parts = [];
+        (args.masks || []).forEach(function (m) {
+          const b = m.bbox || [0, 0, 1, 1];
+          const q = (m.predicted_iou !== null && m.predicted_iou !== undefined) ? " · Q " + Number(m.predicted_iou).toFixed(2) : "";
+          parts.push(
+            '<div class="sbox" data-id="' + escAttr(m.id) + '" style="left:' + (b[0] * 100).toFixed(3) + '%;top:' + (b[1] * 100).toFixed(3) + '%;' +
+            'width:' + ((b[2] - b[0]) * 100).toFixed(3) + '%;height:' + ((b[3] - b[1]) * 100).toFixed(3) + '%;--c:' + escAttr(m.color || "#2563eb") + '">' +
+            '<span class="sbox-label">' + escHtml(m.label || m.category || "") + '<span class="q">' + escHtml(q) + "</span></span></div>"
+          );
+        });
+        boxesEl.innerHTML = parts.join("");
+      }
+      function renderPoints() {
+        const m = maskById(selectedId);
+        pointsEl.innerHTML = "";
+        if (!m) { promptBoxEl.style.display = "none"; return; }
+        const pos = m.positive_points || [], neg = m.negative_points || [];
+        pos.forEach(function (p, i) {
+          pointsEl.insertAdjacentHTML("beforeend", '<div class="point pos" data-kind="positive" data-index="' + i + '" title="正向提示点" style="left:' + (p[0] * 100).toFixed(3) + '%;top:' + (p[1] * 100).toFixed(3) + '%">+</div>');
+        });
+        neg.forEach(function (p, i) {
+          pointsEl.insertAdjacentHTML("beforeend", '<div class="point neg" data-kind="negative" data-index="' + i + '" title="排除提示点" style="left:' + (p[0] * 100).toFixed(3) + '%;top:' + (p[1] * 100).toFixed(3) + '%">−</div>');
+        });
+        const pb = m.box_prompt;
+        if (pb && pb.length === 4) {
+          const b = m.bbox || [0, 0, 1, 1];
+          const same = Math.abs(pb[0]-b[0]) + Math.abs(pb[1]-b[1]) + Math.abs(pb[2]-b[2]) + Math.abs(pb[3]-b[3]) < 0.004;
+          if (same) { promptBoxEl.style.display = "none"; }
+          else {
+            promptBoxEl.style.display = "block";
+            promptBoxEl.style.left = (pb[0] * 100).toFixed(3) + "%";
+            promptBoxEl.style.top = (pb[1] * 100).toFixed(3) + "%";
+            promptBoxEl.style.width = ((pb[2] - pb[0]) * 100).toFixed(3) + "%";
+            promptBoxEl.style.height = ((pb[3] - pb[1]) * 100).toFixed(3) + "%";
+          }
+        } else { promptBoxEl.style.display = "none"; }
+      }
+      function escHtml(value) {
+        return String(value === null || value === undefined ? "" : value)
+          .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+      function escAttr(value) { return escHtml(value).replace(/'/g, "&#39;"); }
+      function renderAll() {
+        renderMasks(); renderBoxes(); renderPoints(); applyVisibility(); updateToolUI();
+      }
+
+      function normalizePointer(event, clampToFrame) {
+        const r = frame.getBoundingClientRect();
+        const x = (event.clientX - r.left) / Math.max(1, r.width);
+        const y = (event.clientY - r.top) / Math.max(1, r.height);
+        const inside = x >= 0 && x <= 1 && y >= 0 && y <= 1;
+        return { x: clamp01(x), y: clamp01(y), inside: inside };
+      }
+      function hitMask(p) {
+        const list = (args.masks || []).filter(function (m) {
+          const b = m.bbox; return b && p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3];
+        });
+        if (!list.length) return null;
+        list.sort(function (a, b) {
+          const aa = Math.max(1e-9, (a.bbox[2]-a.bbox[0]) * (a.bbox[3]-a.bbox[1]));
+          const bb = Math.max(1e-9, (b.bbox[2]-b.bbox[0]) * (b.bbox[3]-b.bbox[1]));
+          return aa - bb;
+        });
+        return list[0].id;
+      }
+
+      // -------------------------------------------------------------- pointer
+      function startPan(event) {
+        drag = { kind: "pan", startX: event.clientX, startY: event.clientY, panX: panX, panY: panY, pointerId: event.pointerId };
+        stage.classList.add("dragging");
+        try { stage.setPointerCapture(event.pointerId); } catch (e) {}
+      }
+      function onPointerDown(event) {
+        if (!photo.naturalWidth) return;
+        const isMiddle = event.button === 1;
+        const usePan = tool === "pan" || isMiddle || spaceDown;
+        if (usePan) {
+          if (event.button !== 0 && event.button !== 1) return;
+          event.preventDefault(); startPan(event); return;
+        }
+        if (awaiting) return;
+        if (tool === "select") {
+          if (event.button !== 0) return;
+          const p = normalizePointer(event, false);
+          if (p.inside) {
+            const hit = hitMask(p);
+            selectedId = hit;
+            renderAll();
+            emit("select", { mask_id: hit });
+          } else { selectedId = null; renderAll(); emit("select", { mask_id: null }); }
+        } else if (tool === "point") {
+          if (event.button !== 0 && event.button !== 2) return;
+          const p = normalizePointer(event, false);
+          if (!p.inside) return;
+          event.preventDefault();
+          const sign = event.button === 2 ? -1 : 1;
+          emit("point", { sign: sign, point: [Math.round(p.x * 1e6) / 1e6, Math.round(p.y * 1e6) / 1e6], mask_id: selectedId });
+        } else if (tool === "box") {
+          if (event.button !== 0) return;
+          const p = normalizePointer(event, false);
+          if (!p.inside) return;
+          event.preventDefault();
+          drag = { kind: "box", startX: event.clientX, startY: event.clientY, start: { x: p.x, y: p.y }, pointerId: event.pointerId, moved: false };
+          try { stage.setPointerCapture(event.pointerId); } catch (e) {}
+        }
+      }
+      function updateDraftBox(a, b) {
+        const x1 = Math.min(a.x, b.x), y1 = Math.min(a.y, b.y), x2 = Math.max(a.x, b.x), y2 = Math.max(a.y, b.y);
+        draftBoxEl.style.display = "block";
+        draftBoxEl.style.left = (x1 * 100).toFixed(3) + "%"; draftBoxEl.style.top = (y1 * 100).toFixed(3) + "%";
+        draftBoxEl.style.width = ((x2 - x1) * 100).toFixed(3) + "%"; draftBoxEl.style.height = ((y2 - y1) * 100).toFixed(3) + "%";
+      }
+      function onPointerMove(event) {
+        if (!drag) return;
+        if (drag.kind === "pan") {
+          panX = drag.panX + (event.clientX - drag.startX);
+          panY = drag.panY + (event.clientY - drag.startY);
+          applyTransform();
+        } else if (drag.kind === "box") {
+          const p = normalizePointer(event, true);
+          drag.last = p; drag.moved = true;
+          updateDraftBox(drag.start, p);
+        }
+      }
+      function finishPointer(event) {
+        if (!drag) return;
+        const current = drag;
+        drag = null;
+        stage.classList.remove("dragging");
+        try { stage.releasePointerCapture(event.pointerId); } catch (e) {}
+        if (current.kind === "box") {
+          draftBoxEl.style.display = "none";
+          const p = normalizePointer(event, true);
+          const x1 = Math.min(current.start.x, p.x), y1 = Math.min(current.start.y, p.y);
+          const x2 = Math.max(current.start.x, p.x), y2 = Math.max(current.start.y, p.y);
+          if (x2 - x1 >= 0.008 && y2 - y1 >= 0.008) {
+            emit("box", { box: [Math.round(x1*1e6)/1e6, Math.round(y1*1e6)/1e6, Math.round(x2*1e6)/1e6, Math.round(y2*1e6)/1e6], mask_id: selectedId });
+          }
+        } else if (current.kind === "pan") {
+          saveView();
+        }
+      }
+      function onWheel(event) {
+        if (!photo.naturalWidth) return;
+        event.preventDefault();
+        const factor = Math.exp(-event.deltaY * 0.0013);
+        zoomAt(scale * factor, event.clientX, event.clientY);
+      }
+
+      // ---------------------------------------------------------- rendering API
+      function syncArgs(nextArgs) {
+        args = nextArgs || {};
+        if (args.image_key) imageKey = String(args.image_key);
+        const newSrc = args.image_data_url || "";
+        const srcChanged = newSrc !== imageSrc;
+        if (srcChanged) {
+          imageSrc = newSrc;
+          if (newSrc) {
+            photo.src = newSrc;
+            frame.style.display = "block";
+            emptyEl.style.display = "none";
+          } else {
+            frame.style.display = "none";
+            emptyEl.style.display = "block";
+          }
+        }
+        selectedId = args.selected_id || null;
+        if (selectedId && !maskById(selectedId)) selectedId = null;
+        if (args.nonce && args.nonce !== latestNonce) { /* 新一轮 args 已到，非本端等待中的值不解除 awaiting */ }
+        renderAll();
+        if (srcChanged && photo.complete && photo.naturalWidth) fitAndRestore();
+      }
+
+      // ---------------------------------------------------------------- event
+      photo.addEventListener("load", function () { fitAndRestore(); renderAll(); });
+      stage.addEventListener("pointerdown", onPointerDown);
+      stage.addEventListener("pointermove", onPointerMove);
+      stage.addEventListener("pointerup", finishPointer);
+      stage.addEventListener("pointercancel", finishPointer);
+      stage.addEventListener("wheel", onWheel, { passive: false });
+      stage.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+      toolButtons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          tool = btn.dataset.tool || "select";
+          persistTool();
+          drag = null; draftBoxEl.style.display = "none";
+          updateToolUI();
+        });
+      });
+      toggleFill.addEventListener("click", function () { toggleFill.classList.toggle("on"); persistToggles(); applyVisibility(); });
+      toggleContour.addEventListener("click", function () { toggleContour.classList.toggle("on"); persistToggles(); applyVisibility(); });
+      toggleBoxes.addEventListener("click", function () { toggleBoxes.classList.toggle("on"); persistToggles(); applyVisibility(); });
+      toggleOthers.addEventListener("click", function () { toggleOthers.classList.toggle("on"); persistToggles(); applyVisibility(); });
+      document.getElementById("zoom-in").addEventListener("click", function () {
+        const r = stage.getBoundingClientRect(); zoomAt(scale * 1.25, r.left + r.width / 2, r.top + r.height / 2);
+      });
+      document.getElementById("zoom-out").addEventListener("click", function () {
+        const r = stage.getBoundingClientRect(); zoomAt(scale / 1.25, r.left + r.width / 2, r.top + r.height / 2);
+      });
+      document.getElementById("zoom-reset").addEventListener("click", function () { resetView(); saveView(); });
+
+      document.addEventListener("keydown", function (event) {
+        const tag = (event.target && event.target.tagName) ? event.target.tagName.toLowerCase() : "";
+        if (tag === "input" || tag === "textarea" || (event.target && event.target.isContentEditable)) return;
+        if (event.key === " " || event.code === "Space") {
+          if (!spaceDown) { spaceDown = true; updateToolUI(); }
+          event.preventDefault(); return;
+        }
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && !event.shiftKey) {
+          if (awaiting) return;
+          event.preventDefault();
+          emit("undo", {});
+          return;
+        }
+        if (event.key === "Escape") {
+          tool = "select"; drag = null; draftBoxEl.style.display = "none"; updateToolUI();
+        }
+      });
+      document.addEventListener("keyup", function (event) {
+        if (event.key === " " || event.code === "Space") { spaceDown = false; updateToolUI(); }
+      });
+      window.addEventListener("blur", function () { spaceDown = false; if (drag) { drag = null; draftBoxEl.style.display = "none"; stage.classList.remove("dragging"); } updateToolUI(); });
+      window.addEventListener("resize", function () { if (Math.abs(scale - 1) < 0.001 && Math.abs(panX) < 0.5 && Math.abs(panY) < 0.5) { fit(); saveView(); } });
+      window.addEventListener("message", function (event) {
+        if (!event.data || event.data.type !== "streamlit:render") return;
+        const incoming = event.data.args || {};
+        // 当 Python 完成了本轮交互重跑（nonce 消失或 args.selected_id 更新完毕）后解除等待。
+        const shouldClearBusy = awaiting && (!incoming.nonce || incoming.nonce === latestNonce || incoming.busy === false);
+        if (awaiting) { setBusy(false); }
+        syncArgs(incoming);
+      });
+      ready();
+      updateToolUI();
+    })();
+  </script>
+</body>
+</html>

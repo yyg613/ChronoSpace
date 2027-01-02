@@ -3,6 +3,7 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
+pytest-of-*/
 .coverage
 htmlcov/
 .ruff_cache/
@@ -10,6 +11,7 @@ htmlcov/
 
 # 虚拟环境与本地配置
 .venv/
+.venv-vision/
 .env
 .streamlit/secrets.toml
 .idea/
@@ -34,6 +36,16 @@ artifacts/
 # 实验原始产物与结果（仅保留目录占位）
 experiments/results/*
 !experiments/results/.gitkeep
+
+# Task 003 独立视觉实验库、原始预测快照、标注版本、历史与 CSV 导出（绝不提交）
+experiments/vision_lab/
+
+# 视觉实验：本地模型权重与缓存绝不提交（模型由 setup_vision.ps1 下载）
+models/
+*.safetensors
+*.ckpt
+*.pth
+*.pt
 experiments/datasets/*
 !experiments/datasets/.gitkeep
 experiments/baselines/*
